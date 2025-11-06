@@ -1,10 +1,13 @@
 import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import { ChatMessage } from "@/components/ChatMessage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Send, Sparkles } from "lucide-react";
+import { Send, Sparkles, Loader2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 type Message = {
   id: string;
@@ -14,7 +17,7 @@ type Message = {
 };
 
 export default function Assistant() {
-  // TODO: remove mock functionality - replace with real data
+  const { toast } = useToast();
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -22,9 +25,46 @@ export default function Assistant() {
       role: "assistant",
       content:
         "Hello! I'm your AI HR assistant. I can help you with employee management, document generation, translation, and more. What would you like to do today?",
-      timestamp: "10:00 AM",
+      timestamp: new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
     },
   ]);
+
+  const chatMutation = useMutation({
+    mutationFn: async (userMessage: string) => {
+      const conversationHistory = messages.map((msg) => ({
+        role: msg.role,
+        content: msg.content,
+      }));
+
+      const response = await apiRequest("POST", "/api/assistant/chat", {
+        message: userMessage,
+        conversationHistory,
+      });
+      return response as { message: string };
+    },
+    onSuccess: (data) => {
+      const assistantMessage: Message = {
+        id: Date.now().toString(),
+        role: "assistant",
+        content: data.message,
+        timestamp: new Date().toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      };
+      setMessages((prev) => [...prev, assistantMessage]);
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to get AI response. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
 
   const suggestions = [
     "Find all employees with expiring passports",
@@ -36,11 +76,11 @@ export default function Assistant() {
   ];
 
   const handleSend = () => {
-    if (!message.trim()) return;
+    if (!message.trim() || chatMutation.isPending) return;
 
-    const userMessage = {
+    const userMessage: Message = {
       id: Date.now().toString(),
-      role: "user" as const,
+      role: "user",
       content: message,
       timestamp: new Date().toLocaleTimeString([], {
         hour: "2-digit",
@@ -49,21 +89,8 @@ export default function Assistant() {
     };
 
     setMessages((prev) => [...prev, userMessage]);
+    chatMutation.mutate(message);
     setMessage("");
-
-    setTimeout(() => {
-      const assistantMessage = {
-        id: (Date.now() + 1).toString(),
-        role: "assistant" as const,
-        content:
-          "I'm processing your request. This is a demo response - in the full app, I'll use AI to actually help you with this task!",
-        timestamp: new Date().toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-      };
-      setMessages((prev) => [...prev, assistantMessage]);
-    }, 1000);
   };
 
   const handleSuggestionClick = (suggestion: string) => {
@@ -114,11 +141,20 @@ export default function Assistant() {
               placeholder="Ask me anything about HR tasks..."
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              onKeyPress={(e) => e.key === "Enter" && handleSend()}
+              onKeyPress={(e) => e.key === "Enter" && !chatMutation.isPending && handleSend()}
+              disabled={chatMutation.isPending}
               data-testid="input-chat-message"
             />
-            <Button onClick={handleSend} data-testid="button-send-message">
-              <Send className="w-4 h-4" />
+            <Button
+              onClick={handleSend}
+              disabled={chatMutation.isPending || !message.trim()}
+              data-testid="button-send-message"
+            >
+              {chatMutation.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Send className="w-4 h-4" />
+              )}
             </Button>
           </div>
         </div>
