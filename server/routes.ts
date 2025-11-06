@@ -296,7 +296,7 @@ Respond conversationally and helpfully. When users ask about specific employees 
         max_completion_tokens: 1000,
       });
 
-      const assistantMessage = completion.choices[0].message.content;
+      const assistantMessage = completion.choices[0].message.content || "";
 
       res.json({
         message: assistantMessage,
