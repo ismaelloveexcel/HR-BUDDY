@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import { EmployeeCard } from "@/components/EmployeeCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,70 +11,39 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search, Loader2 } from "lucide-react";
+import type { Employee } from "@shared/schema";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Employees() {
-  // TODO: remove mock functionality - replace with real data
+  const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [filterDepartment, setFilterDepartment] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
 
-  const employees = [
-    {
-      id: "1",
-      name: "Ahmed Al Mazrouei",
-      position: "Senior Developer",
-      department: "Engineering",
-      email: "ahmed.almazrouei@company.ae",
-      phone: "+971 50 123 4567",
-      status: "active" as const,
+  const { data: employees = [], isLoading } = useQuery<Employee[]>({
+    queryKey: ["/api/employees"],
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/employees/${id}`);
     },
-    {
-      id: "2",
-      name: "Fatima Hassan",
-      position: "HR Manager",
-      department: "Human Resources",
-      email: "fatima.hassan@company.ae",
-      phone: "+971 50 234 5678",
-      status: "active" as const,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/employees"] });
+      toast({
+        title: "Employee deleted",
+        description: "The employee has been successfully removed",
+      });
     },
-    {
-      id: "3",
-      name: "Mohammed Ali",
-      position: "Product Manager",
-      department: "Product",
-      email: "mohammed.ali@company.ae",
-      phone: "+971 50 345 6789",
-      status: "on-leave" as const,
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete employee",
+        variant: "destructive",
+      });
     },
-    {
-      id: "4",
-      name: "Sara Ahmed",
-      position: "Junior Designer",
-      department: "Design",
-      email: "sara.ahmed@company.ae",
-      phone: "+971 50 456 7890",
-      status: "probation" as const,
-    },
-    {
-      id: "5",
-      name: "Khalid Ibrahim",
-      position: "Backend Developer",
-      department: "Engineering",
-      email: "khalid.ibrahim@company.ae",
-      phone: "+971 50 567 8901",
-      status: "active" as const,
-    },
-    {
-      id: "6",
-      name: "Layla Mohammed",
-      position: "Marketing Specialist",
-      department: "Marketing",
-      email: "layla.mohammed@company.ae",
-      phone: "+971 50 678 9012",
-      status: "active" as const,
-    },
-  ];
+  });
 
   const handleViewProfile = (id: string) => {
     console.log("View profile:", id);
@@ -81,6 +52,36 @@ export default function Employees() {
   const handleEdit = (id: string) => {
     console.log("Edit employee:", id);
   };
+
+  const handleDelete = (id: string) => {
+    deleteMutation.mutate(id);
+  };
+
+  const filteredEmployees = employees.filter((emp) => {
+    const matchesSearch =
+      !searchQuery ||
+      emp.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      emp.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      emp.department.toLowerCase().includes(searchQuery.toLowerCase());
+    
+    const matchesDepartment =
+      filterDepartment === "all" ||
+      emp.department.toLowerCase() === filterDepartment.toLowerCase();
+    
+    const matchesStatus =
+      filterStatus === "all" ||
+      emp.status === filterStatus;
+
+    return matchesSearch && matchesDepartment && matchesStatus;
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -135,15 +136,35 @@ export default function Employees() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {employees.map((employee) => (
+        {filteredEmployees.map((employee) => (
           <EmployeeCard
             key={employee.id}
-            {...employee}
+            id={employee.id}
+            name={employee.name}
+            position={employee.position}
+            department={employee.department}
+            email={employee.email}
+            phone={employee.phone}
+            avatar={employee.avatar || undefined}
+            status={employee.status as "active" | "on-leave" | "probation"}
             onViewProfile={() => handleViewProfile(employee.id)}
             onEdit={() => handleEdit(employee.id)}
           />
         ))}
       </div>
+
+      {filteredEmployees.length === 0 && !isLoading && (
+        <div className="text-center py-12">
+          <p className="text-lg font-medium mb-2">No employees yet</p>
+          <p className="text-muted-foreground mb-4">
+            Get started by adding your first employee
+          </p>
+          <Button data-testid="button-add-first-employee">
+            <Plus className="w-4 h-4 mr-2" />
+            Add Employee
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
