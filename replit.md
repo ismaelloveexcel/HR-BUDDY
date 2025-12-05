@@ -127,10 +127,14 @@ Preferred communication style: Simple, everyday language.
 - Powers the AI assistant chatbot for HR task automation
 - No separate OpenAI API key required - uses Replit credits
 
-**Microsoft 365 Integration** (Planned):
+**Microsoft 365 Integration** (Blocked - Requires Admin Approval):
 - Outlook integration for email-based task detection
 - OneDrive integration for document storage/retrieval
 - Pages exist in UI (`/outlook`, `/onedrive`) but backend integration not yet implemented
+- **LIMITATION**: User's organization requires admin consent for third-party app connections
+- **Workaround**: Replit's OneDrive/Outlook connectors were attempted but dismissed due to admin approval requirement
+- **Future**: When IT approves, can re-enable via Replit integrations or manual OAuth with Azure app registration
+- **Alternative**: Manual file upload/download can be used instead of OneDrive integration
 
 **UI Component Libraries**:
 - @radix-ui/* - Headless accessible UI primitives (accordion, dialog, dropdown, select, etc.)
